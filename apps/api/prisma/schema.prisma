@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  editor
+  viewer
+}
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  name        String?
+  role        Role     @default(viewer)
+  provider    String
+  providerSub String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  conversations Conversation[]
+
+  @@unique([provider, providerSub])
+}
+
+model Conversation {
+  id           String   @id @default(uuid())
+  tenantId     String   @default("default")
+  userId       String
+  title        String
+  systemPrompt String?
+  tags         String[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  exports   ConversationExport[]
+
+  @@index([tenantId, userId, updatedAt])
+}
+
+model Message {
+  id              String   @id @default(uuid())
+  conversationId  String
+  role            String
+  content         String
+  modelProvider   String?
+  modelName       String?
+  modelVersion    String?
+  inputTokens     Int?
+  outputTokens    Int?
+  responseTimeMs  Int?
+  streamingStatus String   @default("completed")
+  createdAt       DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model PromptTemplate {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("default")
+  userId      String
+  name        String
+  content     String
+  tags        String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, userId])
+}
+
+model ModelPreset {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("default")
+  name        String
+  provider    String
+  model       String
+  version     String
+  temperature Float    @default(0.7)
+  topP        Float    @default(1)
+  maxTokens   Int      @default(2048)
+  fallbackOrder Json
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, enabled])
+}
+
+model ConversationExport {
+  id             String   @id @default(uuid())
+  conversationId String
+  format         String
+  payload        String
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
